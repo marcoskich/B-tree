@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visualizador de Árvore B - Apontadores Visuais</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --line: #d8dee9;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --accent: #2563eb;
+      --accent-2: #1d4ed8;
+      --danger: #dc2626;
+      --ok: #059669;
+      --shadow: 0 10px 30px rgba(0,0,0,0.08);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    h1 { margin: 0 0 6px; font-size: 28px; }
+    .sub { color: var(--muted); margin-bottom: 18px; }
+    .grid {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 18px;
+    }
+    .panel, .canvas-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+    }
+    .panel { padding: 18px; }
+    .section-title { margin: 0 0 10px; font-size: 18px; }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .row-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin: 10px 0 6px;
+    }
+    input, select, button, textarea {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      padding: 11px 12px;
+      font-size: 15px;
+      background: #fff;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      background: var(--accent);
+      color: white;
+      border: none;
+    }
+    button:hover { background: var(--accent-2); }
+    .secondary { background: #eef2ff; color: #1e3a8a; }
+    .secondary:hover { background: #dbeafe; }
+    .danger { background: var(--danger); }
+    .danger:hover { background: #b91c1c; }
+    .muted-box {
+      background: #f8fafc;
+      border: 1px dashed var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+      margin-top: 8px;
+    }
+    .status {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      min-height: 46px;
+      font-size: 14px;
+    }
+    .status.ok {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #065f46;
+    }
+    .status.err {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: #991b1b;
+    }
+    .canvas-card { padding: 12px; overflow: auto; }
+    canvas {
+      width: 100%;
+      height: 78vh;
+      display: block;
+      background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+      border-radius: 12px;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .badge {
+      background: #f3f4f6;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 5px 10px;
+    }
+    .small { font-size: 13px; color: var(--muted); }
+    @media (max-width: 980px) {
+      .grid { grid-template-columns: 1fr; }
+      canvas { height: 60vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Visualizador de Árvore B</h1>
+    <div class="sub">Versão criada por Marcos Kich para uso em aula. <strong>Convenção usada aqui: ordem m => máximo de 2m</strong>.</div>
+
+    <div class="grid">
+      <div class="panel">
+        <h2 class="section-title">Controles</h2>
+
+        <label for="degree">Ordem da árvore</label>
+        <select id="degree">
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3" selected>3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+        </select>
+
+        <div class="small" style="margin-top:8px; margin-bottom: 10px;">
+          Convenção usada aqui: ordem <strong>m</strong> =&gt; máximo de <strong>2m chaves por nó</strong> e, exceto a raiz, mínimo de <strong>m chaves</strong>.
+        </div>
+
+        <label for="valueInput">Valor</label>
+        <div class="row">
+          <input id="valueInput" type="number" placeholder="Ex.: 42" />
+          <button id="insertBtn" style="width:110px;">Inserir</button>
+        </div>
+
+        <div class="row-3">
+          <button id="removeBtn" class="danger">Remover</button>
+          <button id="searchBtn" class="secondary">Pesquisar</button>
+          <button id="clearBtn" class="secondary">Limpar</button>
+        </div>
+
+        <label for="batchInput">Inserção em lote</label>
+        <textarea id="batchInput" rows="4" placeholder="Ex.: 10, 20, 5, 6, 12, 30, 7, 17"></textarea>
+        <div class="row" style="grid-template-columns: 1fr 1fr; margin-top: 8px;">
+          <button id="batchBtn">Inserir lote</button>
+          <button id="sampleBtn" class="secondary">Carregar exemplo</button>
+        </div>
+
+        <div id="status" class="status">Pronto para começar.</div>
+
+        <div class="muted-box">
+          <strong>Novidade visual desta versão:</strong><br>
+          • cada nó mostra os <em>slots</em> dos apontadores;<br>
+          • as arestas saem desses pontos, como na literatura;<br>
+          • isso fica mais claro em nós com 2 ou mais chaves.
+        </div>
+
+        <div class="legend">
+          <span class="badge">Azul = nó normal</span>
+          <span class="badge">Verde = encontrado na pesquisa</span>
+          <span class="badge">Linhas = ligações pai-filhos</span>
+          <span class="badge">Tracinhos = separadores/apontadores</span>
+        </div>
+      </div>
+
+      <div class="canvas-card">
+        <canvas id="treeCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    class BTreeNode {
+      constructor(leaf = true) {
+        this.leaf = leaf;
+        this.keys = [];
+        this.children = [];
+        this.x = 0;
+        this.y = 0;
+        this.subtreeWidth = 0;
+      }
+    }
+
+    class BTree {
+      constructor(order = 3) {
+        this.order = order;
+        this.maxKeys = 2 * order;
+        this.minKeys = order;
+        this.root = new BTreeNode(true);
+      }
+
+      search(k, node = this.root) {
+        let i = 0;
+        while (i < node.keys.length && k > node.keys[i]) i++;
+        if (i < node.keys.length && node.keys[i] === k) return { found: true, node, index: i };
+        if (node.leaf) return { found: false };
+        return this.search(k, node.children[i]);
+      }
+
+      insert(k) {
+        if (this.search(k).found) return false;
+        const split = this._insert(this.root, k);
+        if (split) {
+          const newRoot = new BTreeNode(false);
+          newRoot.keys = [split.promotedKey];
+          newRoot.children = [split.left, split.right];
+          this.root = newRoot;
+        }
+        return true;
+      }
+
+      _insert(node, k) {
+        if (node.leaf) {
+          let i = 0;
+          while (i < node.keys.length && node.keys[i] < k) i++;
+          node.keys.splice(i, 0, k);
+          if (node.keys.length > this.maxKeys) return this._splitNode(node);
+          return null;
+        }
+
+        let i = 0;
+        while (i < node.keys.length && k > node.keys[i]) i++;
+        const split = this._insert(node.children[i], k);
+        if (split) {
+          node.keys.splice(i, 0, split.promotedKey);
+          node.children.splice(i, 1, split.left, split.right);
+          if (node.keys.length > this.maxKeys) return this._splitNode(node);
+        }
+        return null;
+      }
+
+      _splitNode(node) {
+        const total = node.keys.length;
+        const mid = Math.floor(total / 2);
+        const promotedKey = node.keys[mid];
+
+        const left = new BTreeNode(node.leaf);
+        const right = new BTreeNode(node.leaf);
+        left.keys = node.keys.slice(0, mid);
+        right.keys = node.keys.slice(mid + 1);
+
+        if (!node.leaf) {
+          left.children = node.children.slice(0, mid + 1);
+          right.children = node.children.slice(mid + 1);
+        }
+
+        return { promotedKey, left, right };
+      }
+
+      remove(k) {
+        if (!this.search(k).found) return false;
+        this._remove(this.root, k);
+
+        if (!this.root.leaf && this.root.keys.length === 0) this.root = this.root.children[0];
+        if (this.root.leaf && this.root.keys.length === 0) this.root = new BTreeNode(true);
+        return true;
+      }
+
+      _remove(node, k) {
+        let idx = 0;
+        while (idx < node.keys.length && node.keys[idx] < k) idx++;
+
+        if (idx < node.keys.length && node.keys[idx] === k) {
+          if (node.leaf) {
+            node.keys.splice(idx, 1);
+            return;
+          }
+
+          const leftChild = node.children[idx];
+          const rightChild = node.children[idx + 1];
+
+          if (leftChild.keys.length > this.minKeys) {
+            const pred = this._getMax(leftChild);
+            node.keys[idx] = pred;
+            this._remove(leftChild, pred);
+          } else if (rightChild.keys.length > this.minKeys) {
+            const succ = this._getMin(rightChild);
+            node.keys[idx] = succ;
+            this._remove(rightChild, succ);
+          } else {
+            this._mergeChildren(node, idx);
+            this._remove(node.children[idx], k);
+          }
+        } else {
+          if (node.leaf) return;
+
+          let child = node.children[idx];
+          if (child.keys.length === this.minKeys) {
+            if (idx > 0 && node.children[idx - 1].keys.length > this.minKeys) {
+              this._borrowFromLeft(node, idx);
+            } else if (idx < node.children.length - 1 && node.children[idx + 1].keys.length > this.minKeys) {
+              this._borrowFromRight(node, idx);
+            } else {
+              if (idx < node.children.length - 1) {
+                this._mergeChildren(node, idx);
+              } else {
+                this._mergeChildren(node, idx - 1);
+                idx--;
+              }
+            }
+            child = node.children[idx];
+          }
+          this._remove(child, k);
+        }
+      }
+
+      _getMax(node) {
+        while (!node.leaf) node = node.children[node.children.length - 1];
+        return node.keys[node.keys.length - 1];
+      }
+
+      _getMin(node) {
+        while (!node.leaf) node = node.children[0];
+        return node.keys[0];
+      }
+
+      _borrowFromLeft(parent, idx) {
+        const child = parent.children[idx];
+        const left = parent.children[idx - 1];
+        child.keys.unshift(parent.keys[idx - 1]);
+        parent.keys[idx - 1] = left.keys.pop();
+        if (!left.leaf) child.children.unshift(left.children.pop());
+      }
+
+      _borrowFromRight(parent, idx) {
+        const child = parent.children[idx];
+        const right = parent.children[idx + 1];
+        child.keys.push(parent.keys[idx]);
+        parent.keys[idx] = right.keys.shift();
+        if (!right.leaf) child.children.push(right.children.shift());
+      }
+
+      _mergeChildren(parent, idx) {
+        const left = parent.children[idx];
+        const right = parent.children[idx + 1];
+        left.keys.push(parent.keys[idx], ...right.keys);
+        if (!left.leaf) left.children.push(...right.children);
+        parent.keys.splice(idx, 1);
+        parent.children.splice(idx + 1, 1);
+      }
+    }
+
+    const canvas = document.getElementById('treeCanvas');
+    const ctx = canvas.getContext('2d');
+    const degreeEl = document.getElementById('degree');
+    const valueInput = document.getElementById('valueInput');
+    const batchInput = document.getElementById('batchInput');
+    const statusEl = document.getElementById('status');
+
+    let tree = new BTree(Number(degreeEl.value));
+    let highlighted = null;
+
+    function setStatus(msg, type = '') {
+      statusEl.textContent = msg;
+      statusEl.className = 'status' + (type ? ' ' + type : '');
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(900, Math.floor(rect.width * window.devicePixelRatio));
+      canvas.height = Math.max(600, Math.floor(rect.height * window.devicePixelRatio));
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+      drawTree();
+    }
+
+    function getNodeMetrics(node) {
+      const pointerGap = 18;
+      const keyWidth = 42;
+      const paddingX = 12;
+      const height = 40;
+      const keys = node.keys.length;
+      const width = Math.max(58, paddingX * 2 + (keys * keyWidth) + ((keys + 1) * pointerGap));
+      return { pointerGap, keyWidth, paddingX, height, width };
+    }
+
+    function getPointerAnchors(node) {
+      const m = getNodeMetrics(node);
+      const x = node.x - m.width / 2;
+      const start = x + m.paddingX + m.pointerGap / 2;
+      const anchors = [];
+      for (let i = 0; i < node.keys.length + 1; i++) {
+        anchors.push(start + i * (m.pointerGap + m.keyWidth));
+      }
+      return anchors;
+    }
+
+    function computeLayout(node, depth = 0) {
+      const ownWidth = getNodeMetrics(node).width;
+      const gap = 24;
+
+      if (node.leaf || node.children.length === 0) {
+        node.subtreeWidth = ownWidth;
+        node.y = 50 + depth * 100;
+        return ownWidth;
+      }
+
+      let childrenTotal = 0;
+      for (let i = 0; i < node.children.length; i++) childrenTotal += computeLayout(node.children[i], depth + 1);
+      childrenTotal += gap * (node.children.length - 1);
+
+      node.subtreeWidth = Math.max(ownWidth, childrenTotal);
+      node.y = 50 + depth * 100;
+      return node.subtreeWidth;
+    }
+
+    function assignX(node, left) {
+      node.x = left + node.subtreeWidth / 2;
+      if (!node.leaf && node.children.length > 0) {
+        const gap = 24;
+        const widths = node.children.map(c => c.subtreeWidth);
+        const total = widths.reduce((a, b) => a + b, 0) + gap * (node.children.length - 1);
+        let cur = left + (node.subtreeWidth - total) / 2;
+        for (const child of node.children) {
+          assignX(child, cur);
+          cur += child.subtreeWidth + gap;
+        }
+      }
+    }
+
+    function roundRect(ctx, x, y, width, height, radius) {
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + width - radius, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+      ctx.lineTo(x + width, y + height - radius);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      ctx.lineTo(x + radius, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+
+    function drawNode(node) {
+      const m = getNodeMetrics(node);
+      const x = node.x - m.width / 2;
+      const y = node.y;
+      const anchors = getPointerAnchors(node);
+      const isHighlighted = highlighted && highlighted.node === node;
+
+      ctx.save();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = isHighlighted ? '#059669' : '#2563eb';
+      ctx.fillStyle = isHighlighted ? '#d1fae5' : '#eff6ff';
+      roundRect(ctx, x, y, m.width, m.height, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = isHighlighted ? '#10b981' : '#93c5fd';
+      ctx.lineWidth = 2;
+      for (const ax of anchors) {
+        ctx.beginPath();
+        ctx.moveTo(ax, y + 6);
+        ctx.lineTo(ax, y + m.height - 6);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#111827';
+      ctx.font = '15px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      for (let i = 0; i < node.keys.length; i++) {
+        const leftPointer = anchors[i];
+        const rightPointer = anchors[i + 1];
+        const tx = (leftPointer + rightPointer) / 2;
+        const ty = y + m.height / 2;
+        if (isHighlighted && highlighted.index === i) {
+          ctx.save();
+          ctx.fillStyle = '#065f46';
+          ctx.font = 'bold 15px Arial';
+          ctx.fillText(String(node.keys[i]), tx, ty);
+          ctx.restore();
+        } else {
+          ctx.fillText(String(node.keys[i]), tx, ty);
+        }
+      }
+      ctx.restore();
+    }
+
+    function getChildTopAnchor(child) {
+      const m = getNodeMetrics(child);
+      return { x: child.x, y: child.y };
+    }
+
+    function drawEdges(node) {
+      if (node.leaf) return;
+      const anchors = getPointerAnchors(node);
+
+      for (let i = 0; i < node.children.length; i++) {
+        const child = node.children[i];
+        const fromX = anchors[Math.min(i, anchors.length - 1)];
+        const fromY = node.y + getNodeMetrics(node).height;
+        const top = getChildTopAnchor(child);
+
+        ctx.save();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(fromX, fromY);
+        ctx.lineTo(top.x, top.y);
+        ctx.stroke();
+        ctx.restore();
+
+        drawEdges(child);
+      }
+    }
+
+    function drawNodesRecursive(node) {
+      drawNode(node);
+      if (!node.leaf) for (const child of node.children) drawNodesRecursive(child);
+    }
+
+    function drawTree() {
+      const widthCss = canvas.getBoundingClientRect().width;
+      const heightCss = canvas.getBoundingClientRect().height;
+      ctx.clearRect(0, 0, widthCss, heightCss);
+
+      if (!tree.root || tree.root.keys.length === 0) {
+        ctx.save();
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '18px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('Árvore vazia. Insira alguns valores.', widthCss / 2, 80);
+        ctx.restore();
+        return;
+      }
+
+      computeLayout(tree.root, 0);
+      assignX(tree.root, 30);
+      drawEdges(tree.root);
+      drawNodesRecursive(tree.root);
+    }
+
+    function getInputValue() {
+      const raw = valueInput.value.trim();
+      if (raw === '') return null;
+      const n = Number(raw);
+      return Number.isInteger(n) ? n : NaN;
+    }
+
+    function recreateTree() {
+      tree = new BTree(Number(degreeEl.value));
+      highlighted = null;
+      drawTree();
+    }
+
+    document.getElementById('insertBtn').addEventListener('click', () => {
+      const v = getInputValue();
+      if (v === null) return setStatus('Digite um valor inteiro para inserir.', 'err');
+      if (Number.isNaN(v)) return setStatus('O valor precisa ser um número inteiro.', 'err');
+      const ok = tree.insert(v);
+      highlighted = null;
+      drawTree();
+      setStatus(ok ? `Valor ${v} inserido com sucesso.` : `O valor ${v} já existe na árvore.`, ok ? 'ok' : 'err');
+      valueInput.focus();
+      valueInput.select();
+    });
+
+    document.getElementById('removeBtn').addEventListener('click', () => {
+      const v = getInputValue();
+      if (v === null) return setStatus('Digite um valor inteiro para remover.', 'err');
+      if (Number.isNaN(v)) return setStatus('O valor precisa ser um número inteiro.', 'err');
+      const ok = tree.remove(v);
+      highlighted = null;
+      drawTree();
+      setStatus(ok ? `Valor ${v} removido com sucesso.` : `O valor ${v} não foi encontrado na árvore.`, ok ? 'ok' : 'err');
+      valueInput.focus();
+      valueInput.select();
+    });
+
+    document.getElementById('searchBtn').addEventListener('click', () => {
+      const v = getInputValue();
+      if (v === null) return setStatus('Digite um valor inteiro para pesquisar.', 'err');
+      if (Number.isNaN(v)) return setStatus('O valor precisa ser um número inteiro.', 'err');
+      const result = tree.search(v);
+      highlighted = result.found ? result : null;
+      drawTree();
+      setStatus(result.found ? `Valor ${v} encontrado na árvore.` : `Valor ${v} não encontrado na árvore.`, result.found ? 'ok' : 'err');
+      valueInput.focus();
+      valueInput.select();
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      recreateTree();
+      setStatus('Árvore limpa.', 'ok');
+    });
+
+    document.getElementById('batchBtn').addEventListener('click', () => {
+      const parts = batchInput.value.split(/[,;\s]+/).map(s => s.trim()).filter(Boolean);
+      if (parts.length === 0) return setStatus('Digite alguns números para inserir em lote.', 'err');
+      let inserted = 0;
+      let skipped = 0;
+      for (const p of parts) {
+        const n = Number(p);
+        if (!Number.isInteger(n)) { skipped++; continue; }
+        if (tree.insert(n)) inserted++;
+        else skipped++;
+      }
+      highlighted = null;
+      drawTree();
+      setStatus(`Inserção em lote concluída. Inseridos: ${inserted}. Ignorados: ${skipped}.`, inserted > 0 ? 'ok' : 'err');
+    });
+
+    document.getElementById('sampleBtn').addEventListener('click', () => {
+      batchInput.value = '10, 20, 5, 6, 12, 30, 7, 17, 3, 4, 2, 8, 9, 11, 15, 16';
+      setStatus('Exemplo carregado no campo de inserção em lote.');
+    });
+
+    degreeEl.addEventListener('change', () => {
+      recreateTree();
+      setStatus(`Nova árvore criada com ordem ${degreeEl.value}. Máximo por nó: ${2 * Number(degreeEl.value)} chaves.`, 'ok');
+    });
+
+    valueInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') document.getElementById('insertBtn').click();
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+  </script>
+</body>
+</html>
